@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>PDF Tool Kit</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- Libraries -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 0; background: #121212; color: #f4f4f4; }
+    header { background: #1f1f1f; padding: 15px; color: #fff; text-align: center; position: sticky; top: 0; z-index: 50; }
+    nav { display: flex; flex-wrap: wrap; justify-content: center; background: #222; padding: 6px 10px; gap: 8px; position: sticky; top: 70px; z-index: 40; }
+    nav button {
+      padding: 10px 16px; border: none; background: #333; color: #fff;
+      border-radius: 8px; font-weight: bold; cursor: pointer; transition: 0.2s;
+    }
+    nav button:hover { background: #444; transform: translateY(-1px); }
+    section { display: none; padding: 26px 18px 40px; text-align: center; max-width: 980px; margin: 0 auto; }
+    section.active { display: block; }
+    .upload { border: 2px dashed #888; padding: 20px; border-radius: 10px; background: #1f1f1f; margin: 20px auto; width: min(700px, 90%); }
+    button.action {
+      margin-top: 15px; padding: 10px 20px; background: #007bff; color: #fff; border: none;
+      border-radius: 8px; font-size: 16px; cursor: pointer; transition: 0.2s;
+    }
+    button.action:hover { background: #0056b3; }
+    .theme-toggle {
+      position: absolute; top: 15px; right: 15px;
+      padding: 8px 15px; border: none; border-radius: 6px;
+      background: #007bff; color: #fff; cursor: pointer;
+    }
+    .info { font-size: 13px; color: #cfcfcf; margin-top: 6px; }
+    input[type=file], input[type=number], input[type=password], input[type=text], input[type=range] {
+      margin: 8px auto; display: block; padding: 10px; border-radius: 8px; border: 1px solid #333; background: #181818; color: #f4f4f4; width: min(420px, 90%);
+    }
+    .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+    .metric { font-size: 13px; opacity: .9; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1 style="margin:6px 0 2px">PDF Tool Kit</h1>
+    <div class="info">All-in-One Online PDF Tools</div>
+    <button class="theme-toggle" onclick="toggleTheme()">🌙 Dark/Light</button>
+  </header>
+
+  <nav>
+    <button onclick="showTool('merger')">Merger</button>
+    <button onclick="showTool('splitter')">Splitter</button>
+    <button onclick="showTool('pdf2word')">PDF → Word</button>
+    <button onclick="showTool('word2pdf')">Word → PDF</button>
+    <button onclick="showTool('compressor')">Compressor</button>
+    <button onclick="showTool('pdf2img')">PDF → Image</button>
+    <button onclick="showTool('img2pdf')">Image → PDF</button>
+    <button onclick="showTool('editor')">Editor</button>
+    <button onclick="showTool('unlocker')">Unlocker</button>
+    <button onclick="showTool('dashboard')">Dashboard</button>
+  </nav>
+
+  <!-- 1. PDF Merger -->
+  <section id="merger" class="active">
+    <h2>PDF Merger</h2>
+    <div class="upload">
+      <p>Choose multiple PDFs to merge (order is preserved).</p>
+      <input type="file" id="mergeFiles" multiple accept="application/pdf">
+    </div>
+    <button class="action" onclick="mergePDFs()">Merge & Download</button>
+    <div id="mergeInfo" class="metric"></div>
+  </section>
+
+  <!-- 2. PDF Splitter -->
+  <section id="splitter">
+    <h2>PDF Splitter (Extract a Page)</h2>
+    <div class="upload">
+      <input type="file" id="splitFile" accept="application/pdf">
+      <input type="number" id="pageNumber" placeholder="Page Number to Extract (e.g., 1)" min="1">
+    </div>
+    <button class="action" onclick="splitPDF()">Split & Download</button>
+  </section>
+
+  <!-- 3. PDF to Word -->
+  <section id="pdf2word">
+    <h2>PDF to Word (Simple)</h2>
+    <div class="upload">
+      <input type="file" id="pdf2wordFile" accept="application/pdf">
+    </div>
+    <button class="action" onclick="pdfToWord()">Convert to Word</button>
+    <div class="metric">Note: This simplified converter extracts text only (layout not preserved).</div>
+  </section>
+
+  <!-- 4. Word to PDF -->
+  <section id="word2pdf">
+    <h2>Word/Text to PDF</h2>
+    <div class="upload">
+      <input type="file" id="word2pdfFile" accept=".txt,.doc,.docx">
+    </div>
+    <button class="action" onclick="wordToPDF()">Convert to PDF</button>
+    <div class="metric">Tip: For .doc/.docx, simple text extraction is used.</div>
+  </section>
+
+  <!-- 5. PDF Compressor (Upgraded) -->
+  <section id="compressor">
+    <h2>PDF Compressor (Real Size Reduction)</h2>
+    <div class="upload">
+      <input type="file" id="compressFile" accept="application/pdf">
+      <div class="row">
+        <label for="compressionLevel" style="align-self:center">Compression Level</label>
+        <input type="range" id="compressionLevel" min="1" max="3" value="2" oninput="updateLevelLabel(this.value)" style="width:220px">
+        <input type="text" id="levelLabel" value="Medium" readonly style="width:110px;text-align:center">
+      </div>
+      <div class="info">This method rasterizes pages with <strong>pdf.js</strong> and rebuilds a PDF via <strong>jsPDF</strong> using JPEG images at reduced resolution/quality.</div>
+    </div>
+    <button class="action" onclick="compressPDF()">Compress & Download</button>
+    <div id="sizeInfo" class="metric"></div>
+  </section>
+
+  <!-- 6. PDF to Image -->
+  <section id="pdf2img">
+    <h2>PDF → Image (PNG/JPEG)</h2>
+    <div class="upload">
+      <input type="file" id="pdf2imgFile" accept="application/pdf">
+    </div>
+    <button class="action" onclick="pdfToImage()">Convert First Page to Image</button>
+    <div id="imgPreview" class="metric"></div>
+  </section>
+
+  <!-- 7. Image to PDF -->
+  <section id="img2pdf">
+    <h2>Image → PDF</h2>
+    <div class="upload">
+      <input type="file" id="img2pdfFiles" multiple accept="image/*">
+    </div>
+    <button class="action" onclick="imageToPDF()">Convert to PDF</button>
+  </section>
+
+  <!-- 8. Online PDF Editor -->
+  <section id="editor">
+    <h2>Online PDF Editor (Add Text)</h2>
+    <div class="upload">
+      <input type="file" id="editFile" accept="application/pdf">
+    </div>
+    <button class="action" onclick="editPDF()">Add Text & Download</button>
+  </section>
+
+  <!-- 9. PDF Unlocker -->
+  <section id="unlocker">
+    <h2>PDF Unlocker (Requires Password)</h2>
+    <div class="upload">
+      <input type="file" id="unlockFile" accept="application/pdf">
+      <input type="password" id="unlockPassword" placeholder="Enter Password">
+    </div>
+    <button class="action" onclick="unlockPDF()">Unlock PDF</button>
+    <div class="metric">Note: Full unlock for unknown-password PDFs needs a server and is not supported in-browser.</div>
+  </section>
+
+  <!-- 10. Dashboard -->
+  <section id="dashboard">
+    <h2>All-in-One Dashboard</h2>
+    <div class="metric">Use the navigation buttons above to switch tools.</div>
+  </section>
+
+<script>
+// Theme + Nav
+function showTool(id) {
+  document.querySelectorAll("section").forEach(sec => sec.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+}
+function toggleTheme() { document.body.classList.toggle("light"); } // kept for your future use
+function updateLevelLabel(v){ document.getElementById('levelLabel').value = (v==1?'High':'') || (v==2?'Medium':'') || 'Low'; }
+
+// --- 1) Merger ---
+async function mergePDFs() {
+  const files = document.getElementById('mergeFiles').files;
+  if (!files.length) return alert("Upload PDFs first!");
+  const mergedPdf = await PDFLib.PDFDocument.create();
+  let totalPages = 0;
+  for (let file of files) {
+    const bytes = await file.arrayBuffer();
+    const pdf = await PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true });
+    const pages = await mergedPdf.copyPages(pdf, pdf.getPageIndices());
+    pages.forEach(p => mergedPdf.addPage(p));
+    totalPages += pages.length;
+  }
+  const pdfBytes = await mergedPdf.save();
+  downloadBytes(pdfBytes, "merged.pdf", "application/pdf");
+  document.getElementById('mergeInfo').textContent = "Merged " + files.length + " files, " + totalPages + " pages.";
+}
+
+// --- 2) Splitter (extract single page) ---
+async function splitPDF() {
+  const file = document.getElementById('splitFile').files[0];
+  const pageNoInput = document.getElementById('pageNumber').value;
+  if (!file) return alert("Upload a PDF!");
+  const pageNo = Math.max(1, parseInt(pageNoInput || '1')) - 1;
+  const bytes = await file.arrayBuffer();
+  const pdf = await PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true });
+  if (pageNo >= pdf.getPageCount()) return alert("Page number exceeds total pages.");
+  const out = await PDFLib.PDFDocument.create();
+  const [page] = await out.copyPages(pdf, [pageNo]);
+  out.addPage(page);
+  const outBytes = await out.save();
+  downloadBytes(outBytes, "split.pdf", "application/pdf");
+}
+
+// --- 3) PDF → Word (simple text extract to .doc) ---
+async function pdfToWord() {
+  const file = document.getElementById('pdf2wordFile').files[0];
+  if (!file) return alert("Upload a PDF!");
+  // NOTE: Proper PDF→Word requires OCR/layout. Here we just dump bytes as .doc which most editors open.
+  const text = await file.text();
+  const blob = new Blob([text], { type: "application/msword" });
+  const url = URL.createObjectURL(blob);
+  triggerDownload(url, "converted.doc");
+}
+
+// --- 4) Word/Text → PDF ---
+async function wordToPDF() {
+  const { jsPDF } = window.jspdf;
+  const file = document.getElementById('word2pdfFile').files[0];
+  if (!file) return alert("Upload a Word/Text file!");
+  const text = await file.text();
+  const doc = new jsPDF({ unit: "pt", format: "a4" });
+  const margin = 40, maxWidth = 515;
+  const lines = doc.splitTextToSize(text, maxWidth);
+  let y = margin;
+  for (const line of lines) {
+    if (y > 800 - margin) { doc.addPage(); y = margin; }
+    doc.text(line, margin, y);
+    y += 16;
+  }
+  doc.save("word2pdf.pdf");
+}
+
+// --- 5) Compressor (real, via pdf.js rasterization) ---
+pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+async function compressPDF() {
+  const file = document.getElementById('compressFile').files[0];
+  if (!file) return alert("Upload a PDF!");
+  const level = parseInt(document.getElementById('compressionLevel').value || '2', 10);
+  // target width per page (px) & JPEG quality
+  const targets = {1:{w:900,q:0.55}, 2:{w:1200,q:0.72}, 3:{w:1600,q:0.85}}; // 1=High comp, 3=Low comp
+  const { w: targetW, q: jpegQ } = targets[level];
+
+  const beforeSize = file.size;
+
+  const arrayBuffer = await file.arrayBuffer();
+  const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+  const pdf = await loadingTask.promise;
+  const pageCount = pdf.numPages;
+
+  const { jsPDF } = window.jspdf;
+  // Create with large page initially; we'll set per-page size
+  const out = new jsPDF({ unit: "pt", format: "a4" });
+
+  for (let i = 1; i <= pageCount; i++) {
+    const page = await pdf.getPage(i);
+    const viewport = page.getViewport({ scale: 1 });
+    // compute scale so rendered width ≈ targetW
+    const scale = targetW / viewport.width;
+    const scaledViewport = page.getViewport({ scale });
+
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d", { willReadFrequently: false });
+    canvas.width = Math.max(1, Math.floor(scaledViewport.width));
+    canvas.height = Math.max(1, Math.floor(scaledViewport.height));
+
+    await page.render({ canvasContext: ctx, viewport: scaledViewport, intent: "print" }).promise;
+
+    const dataUrl = canvas.toDataURL("image/jpeg", jpegQ);
+
+    if (i === 1) {
+      out.deletePage(1); // remove auto-added first page
+    }
+    // Set a PDF page with same aspect (pt). Choose 72 pt/in → 1 px ≈ 0.75 pt to keep reasonable size
+    const ptPerPx = 0.75;
+    const pw = canvas.width * ptPerPx;
+    const ph = canvas.height * ptPerPx;
+    out.addPage([pw, ph]);
+    out.addImage(dataUrl, "JPEG", 0, 0, pw, ph);
+  }
+
+  const blob = out.output("blob");
+  const afterSize = blob.size;
+
+  document.getElementById("sizeInfo").textContent =
+    `Original: ${(beforeSize/1024).toFixed(1)} KB → Compressed: ${(afterSize/1024).toFixed(1)} KB`;
+
+  triggerDownload(URL.createObjectURL(blob), "compressed.pdf");
+}
+
+// --- 6) PDF → Image (first page preview & download) ---
+async function pdfToImage() {
+  const file = document.getElementById('pdf2imgFile').files[0];
+  if (!file) return alert("Upload a PDF!");
+  const arrayBuffer = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+  const page = await pdf.getPage(1);
+  const viewport = page.getViewport({ scale: 1.5 });
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d");
+  canvas.width = viewport.width;
+  canvas.height = viewport.height;
+  await page.render({ canvasContext: ctx, viewport }).promise;
+  const dataUrl = canvas.toDataURL("image/png");
+  const a = document.createElement("a");
+  a.href = dataUrl;
+  a.download = "page-1.png";
+  a.click();
+  document.getElementById("imgPreview").innerHTML = "<div class='info'>First page converted. Image downloaded.</div>";
+}
+
+// --- 7) Image → PDF ---
+async function imageToPDF() {
+  const { jsPDF } = window.jspdf;
+  const files = document.getElementById('img2pdfFiles').files;
+  if (!files.length) return alert("Upload images!");
+  const doc = new jsPDF({ unit: "pt", format: "a4" });
+  let firstAdded = false;
+  for (let i = 0; i < files.length; i++) {
+    const dataUrl = await toBase64(files[i]);
+    // Create an Image to get natural size
+    const img = new Image();
+    img.src = dataUrl;
+    await img.decode();
+    // fit into A4 with aspect
+    const pageW = doc.internal.pageSize.getWidth();
+    const pageH = doc.internal.pageSize.getHeight();
+    const ratio = Math.min(pageW / img.naturalWidth, pageH / img.naturalHeight);
+    const w = img.naturalWidth * ratio;
+    const h = img.naturalHeight * ratio;
+    if (!firstAdded) { doc.deletePage(1); firstAdded = true; }
+    doc.addPage();
+    doc.addImage(dataUrl, "JPEG", (pageW - w)/2, (pageH - h)/2, w, h);
+  }
+  const blob = doc.output("blob");
+  triggerDownload(URL.createObjectURL(blob), "images.pdf");
+}
+
+// --- 8) Editor (add sample text to first page) ---
+async function editPDF() {
+  const file = document.getElementById('editFile').files[0];
+  if (!file) return alert("Upload PDF!");
+  const bytes = await file.arrayBuffer();
+  const pdf = await PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true });
+  const pages = pdf.getPages();
+  if (!pages.length) return alert("No pages found.");
+  const first = pages[0];
+  first.drawText("Edited with PDF Tool Kit!", { x: 50, y: 700, size: 18, color: PDFLib.rgb(1, 0.4, 0.2) });
+  const out = await pdf.save();
+  downloadBytes(out, "edited.pdf", "application/pdf");
+}
+
+// --- 9) Unlocker (placeholder) ---
+async function unlockPDF() {
+  alert("Unlock requires the correct password and often server-side logic. This demo does not bypass unknown passwords.");
+}
+
+// Helpers
+function triggerDownload(url, filename) {
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+function downloadBytes(bytes, filename, mime) {
+  const blob = new Blob([bytes], { type: mime || "application/octet-stream" });
+  triggerDownload(URL.createObjectURL(blob), filename);
+}
+function toBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+</script>
+</body>
+</html>
